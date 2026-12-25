@@ -46,6 +46,21 @@ jobs:
           echo "PROJECT_ROOT=$project_root" >> "$GITHUB_ENV"
           echo "Gradle project root: $project_root"
 
+      - name: Fix NeoForge 1.21.1 block-destruction hook
+        shell: bash
+        run: |
+          set -euo pipefail
+          matches="$(grep -RIl --include='*.java' 'EventHooks\.canEntityDestroy' "$PROJECT_ROOT" || true)"
+          if [[ -z "$matches" ]]; then
+            echo "::error::Expected EventHooks.canEntityDestroy call was not found; refusing to apply an unrelated patch."
+            exit 1
+          fi
+          while IFS= read -r file; do
+            sed -i 's/EventHooks\.canEntityDestroy(/net.neoforged.neoforge.common.CommonHooks.canEntityDestroy(/g' "$file"
+          done <<< "$matches"
+          echo "Patched call sites:"
+          grep -Rn --include='*.java' 'CommonHooks\.canEntityDestroy' "$PROJECT_ROOT"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
